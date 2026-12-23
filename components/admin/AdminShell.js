@@ -5,6 +5,7 @@ import AdminIcon from "./AdminIcon";
 const navigation = [
   { href: "/admin", label: "ภาพรวม", icon: "grid" },
   { href: "/admin/products", label: "สินค้า", icon: "product" },
+  { href: "/admin/routine-sets", label: "Routine Sets", icon: "routine" },
   { href: "/admin/customers", label: "ลูกค้า", icon: "customers" },
 ];
 

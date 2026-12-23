@@ -204,11 +204,21 @@ export default function Home() {
 
   const handleViewAllProducts = () => {
     const recommendations = getDisplayProducts(result?.product_recommendations);
+    const detectedSkinType = result?.skin_type?.class_name
+      || (typeof result?.skin_type === "string" ? result.skin_type : null)
+      || questionnaire.skinType;
+    const skinTypeKey = String(detectedSkinType || "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+skin$/i, "")
+      .replace(/[\s-]+/g, "_");
 
     sessionStorage.setItem(
       "wela-product-recommendations",
       JSON.stringify(recommendations),
     );
+    if (skinTypeKey) sessionStorage.setItem("wela-recommendation-skin-type", skinTypeKey);
+    else sessionStorage.removeItem("wela-recommendation-skin-type");
     router.push("/recommendations");
   };
 

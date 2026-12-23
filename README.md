@@ -54,6 +54,25 @@ sudo docker compose up -d --build web
 
 The seeded sign-in is `guest@gmail.com` with password `guest1234`. Passwords are stored as scrypt hashes. Set a separate random `EMAIL_AUTH_SECRET` in `.env` for signed email-login tokens; if it is omitted, Compose uses `ADMIN_SESSION_SECRET`.
 
+## Admin routine sets
+
+Open `/admin/routine-sets` to manage skincare routine sets. The admin can create at most one set for each of the app's five skin types. Each set contains one to four products, a set price, a discount percentage, and an optional purchase URL. These records are managed in admin and shown on the recommendations page for the matching skin type.
+
+For an existing database, apply the routine-set migration after deploying:
+
+```sh
+sudo docker cp db/migrations/20261224_routine_sets.sql welaskincare-db-1:/tmp/20261224_routine_sets.sql
+sudo docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /tmp/20261224_routine_sets.sql'
+sudo docker compose up -d --build web
+```
+
+To add the five sample sets (one per skin type), run the mock seed once after the routine-set migration. It picks up to four active products from the catalog and reuses the first product's purchase URL when available:
+
+```sh
+sudo docker cp db/seeds/routine_sets_mock.sql welaskincare-db-1:/tmp/routine_sets_mock.sql
+sudo docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -f /tmp/routine_sets_mock.sql'
+```
+
 ## Data routes
 
 - `GET /api/products`: active products from PostgreSQL.

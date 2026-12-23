@@ -25,6 +25,15 @@ function MailIcon() {
   );
 }
 
+function PhoneIcon() {
+  return (
+    <svg className={styles.phoneIcon} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M0 0h24v24H0z" fill="none" stroke="none" />
+      <path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.554 6.24L7.171 2.335c-.39-.45-1.105-.448-1.558.006L2.831 5.128c-.828.829-1.065 2.06-.586 3.047a29.2 29.2 0 0 0 13.561 13.58c.986.479 2.216.242 3.044-.587l2.808-2.813c.455-.455.456-1.174.002-1.564l-3.92-3.365c-.41-.352-1.047-.306-1.458.106l-1.364 1.366a.46.46 0 0 1-.553.088a14.56 14.56 0 0 1-5.36-5.367a.46.46 0 0 1 .088-.554l1.36-1.361c.412-.414.457-1.054.101-1.465" />
+    </svg>
+  );
+}
+
 function LineIcon() {
   return (
     <img
@@ -262,34 +271,30 @@ export default function Login({ onGoogleSuccess }) {
           <p>{emailMode ? "กรอกอีเมลและรหัสผ่านเพื่อดำเนินการต่อ" : "รอรับรหัส OTP เพื่อยืนยันเบอร์โทรศัพท์"}</p>
         </header>
 
-        {!emailMode && <form className={styles.phoneForm} onSubmit={handleUnavailable}>
-          <label htmlFor="phone">เบอร์โทรศัพท์</label>
-          <input
-            id="phone"
-            type="tel"
-            inputMode="tel"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-            placeholder="080000XXXX"
-            disabled
-          />
-          <button type="submit" disabled>ส่งรหัส OTP</button>
-        </form>}
-
-        {emailMode ? (
-          <form className={styles.emailForm} onSubmit={handleEmailLogin}>
+        <form className={`${styles.phoneForm} ${emailMode ? styles.emailModeForm : ""}`} onSubmit={emailMode ? handleEmailLogin : handleUnavailable}>
+          {emailMode ? <>
             <label htmlFor="login-email">อีเมล</label>
-            <input id="login-email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={320} />
+            <input id="login-email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" required maxLength={320} />
             <label htmlFor="login-password">รหัสผ่าน</label>
-            <input id="login-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required maxLength={256} />
+            <input id="login-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="กรอกรหัสผ่าน" required maxLength={256} />
             <button type="submit" disabled={emailLoading}>
-              {emailLoading ? "กำลังเข้าสู่ระบบ…" : "Continue with Email"}
+              {emailLoading ? "กำลังเข้าสู่ระบบ…" : "เข้าสู่ระบบ"}
             </button>
-            <button type="button" className={styles.backButton} onClick={() => { setEmailMode(false); setMessage(""); }}>
-              กลับไปเลือกช่องทางอื่น
-            </button>
-          </form>
-        ) : <>
+          </> : <>
+            <label htmlFor="phone">เบอร์โทรศัพท์</label>
+            <input
+              id="phone"
+              type="tel"
+              inputMode="tel"
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+              placeholder="080000XXXX"
+              disabled
+            />
+            <button type="submit" disabled>ส่งรหัส OTP</button>
+          </>}
+        </form>
+
         <div className={styles.divider} aria-hidden="true">
           <span />
           <em>Or</em>
@@ -321,20 +326,19 @@ export default function Login({ onGoogleSuccess }) {
           <button
             type="button"
             className={styles.secondaryButton}
-            onClick={() => { setEmailMode(true); setMessage(""); }}
+            onClick={() => { setEmailMode((current) => !current); setMessage(""); }}
           >
-            <MailIcon />
-            <span>Continue with Email</span>
+            {emailMode ? <PhoneIcon /> : <MailIcon />}
+            <span>{emailMode ? "Continue with Phone" : "Continue with Email"}</span>
           </button>
         </div>
-        </>}
 
         <p className={styles.message} role="status">{message}</p>
 
-        {!emailMode && <p className={styles.signup}>
+        <p className={styles.signup}>
           ยังไม่มีบัญชีใช่ไหม?{" "}
           <button type="button" onClick={handleUnavailable}>สมัครสมาชิก</button>
-        </p>}
+        </p>
       </section>
     </main>
   );

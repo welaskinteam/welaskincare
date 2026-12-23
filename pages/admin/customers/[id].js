@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/router";
 import AdminShell from "../../../components/admin/AdminShell";
 import { verifyAdminRequest } from "../../../lib/adminAuth";
+import { getScoreLabel, getWeightedSkinScore, metricToScore } from "../../../services/skinScore.mjs";
 
 export async function getServerSideProps({ req }) {
   return verifyAdminRequest(req)
@@ -46,7 +47,20 @@ function AnalysisDetails({ analysis }) {
   const detections = asList(result.detections || payload.detections);
   const skinType = result.skin_type?.class_name || result.detected_skin_type || questionnaire.skin_type;
   const features = result.skin_features || {};
-  const score = result.skin_score ?? features.skin_score ?? features.overall_score ?? features.score;
+  const score = getWeightedSkinScore(result).score;
+  const acneAliases = new Set(["acne", "blackhead", "blackheads", "whitehead", "whiteheads", "pimple", "pimples", "papule", "papules", "pustule", "pustules"]);
+  const acneCount = detections.filter((item) => acneAliases.has(String(item.class_name || item.condition || "").trim().toLowerCase().replace(/[\s-]+/g, "_"))).length;
+  const metric = (...values) => values.find((value) => value !== null && value !== undefined);
+  const analysisMetrics = [
+    { label: "สิว", score: Math.max(0, 10 - acneCount) },
+    { label: "รูขุมขน", score: metricToScore(metric(result.pore_ratio, features.pore_ratio), { inverse: true }) },
+    { label: "ความสม่ำเสมอ", score: metricToScore(metric(result.skin_evenness?.score, result.skin_evenness, features.skin_evenness?.score, features.skin_evenness)) },
+    { label: "ความเรียบเนียน", score: metricToScore(metric(result.smoothness?.score, result.smoothness, features.smoothness?.score, features.smoothness)) },
+    { label: "รอยแดง", score: metricToScore(metric(result.redness_ratio, features.redness_ratio), { inverse: true }) },
+    { label: "ความโกลว์", score: metricToScore(metric(result.glow?.score, result.glow, features.glow?.score, features.glow)) },
+    { label: "ความสะอาด", score: metricToScore(metric(result.skin_cleanliness?.score, result.skin_cleanliness, result.cleanliness?.score, result.cleanliness, features.cleanliness?.score, features.cleanliness)) },
+  ];
+  const scoreLabel = score >= 90 ? "ดีเยี่ยม" : score >= 70 ? "ดี" : score >= 50 ? "ปานกลาง" : "ควรดูแล";
   const concerns = asList(questionnaire.concerns)
     .map((item) => typeof item === "object" ? item.name || item.slug : item).filter(Boolean);
   const goals = asList(questionnaire.goals || questionnaire.goal)
@@ -95,14 +109,21 @@ function AnalysisDetails({ analysis }) {
         <section className="admin-analysis-info-card admin-result-card">
           <div className="admin-analysis-section-head">
             <div><h3>ผลวิเคราะห์ผิว</h3><small>สรุปผลจากระบบวิเคราะห์ภาพ</small></div>
-            {score !== undefined && score !== null && <div className="admin-score-badge"><strong>{formatMetric(typeof score === "object" ? score.score : score)}</strong><small>คะแนนผิว</small></div>}
+            <div className="admin-score-badge"><strong>{formatMetric(score)}<small>/100</small></strong><small>Skin Score</small></div>
           </div>
           <div className="admin-readable-facts result-facts">
             <div><small>ประเภทผิวที่ตรวจพบ</small><strong>{readable(skinType)}</strong></div>
             <div><small>ความเชื่อมั่น</small><strong>{percentage(result.skin_type?.confidence)}</strong></div>
-            <div><small>สิ่งที่ตรวจพบ</small><strong>{detections.length} รายการ</strong></div>
+            <div><small>ระดับผิว</small><strong>{scoreLabel}</strong></div>
           </div>
           {(result.analysis_summary || result.summary) && <p className="admin-analysis-summary">{result.analysis_summary || result.summary}</p>}
+          <div className="admin-skin-metrics-grid">
+            {analysisMetrics.map((item) => <div className="admin-skin-metric" key={item.label}>
+              <span>{item.label}</span>
+              <strong>{item.score === null ? "—" : `${formatMetric(item.score)}/10`}</strong>
+              <small>{item.score === null ? "ไม่มีข้อมูล" : getScoreLabel(item.score)}</small>
+            </div>)}
+          </div>
           <div className="admin-detection-list">
             {detections.length ? detections.map((detection, index) => <div className="admin-detection-item" key={`${detection.class_name || "finding"}-${index}`}>
               <span className="admin-detection-dot" />
