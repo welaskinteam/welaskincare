@@ -40,6 +40,10 @@ export default function Login({ onGoogleSuccess }) {
   const tokenClient = useRef(null);
   const googleLoginInProgress = useRef(false);
   const [phone, setPhone] = useState("");
+  const [emailMode, setEmailMode] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [emailLoading, setEmailLoading] = useState(false);
   const [googleReady, setGoogleReady] = useState(false);
   const [lineLoading, setLineLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -226,15 +230,39 @@ export default function Login({ onGoogleSuccess }) {
     setMessage("ฟังก์ชันนี้จะเปิดให้ใช้งานในภายหลัง");
   };
 
+  const handleEmailLogin = async (event) => {
+    event.preventDefault();
+    if (emailLoading) return;
+    setEmailLoading(true);
+    setMessage("");
+    try {
+      const response = await fetch("/api/auth/email", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.user || !data?.accessToken) {
+        throw new Error(data?.message || "เข้าสู่ระบบไม่สำเร็จ");
+      }
+      sessionStorage.setItem("wela-auth-user", JSON.stringify({ provider: "email", ...data.user }));
+      onGoogleSuccess({ provider: "email", user: data.user, accessToken: data.accessToken });
+    } catch (error) {
+      setMessage(error.message || "เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+    } finally {
+      setEmailLoading(false);
+    }
+  };
+
   return (
     <main className={styles.page}>
       <section className={styles.content}>
         <header className={styles.header}>
-          <h1>กรอกเบอร์โทรศัพท์มือถือ</h1>
-          <p>รอรับรหัส OTP เพื่อยืนยันเบอร์โทรศัพท์</p>
+          <h1>{emailMode ? "เข้าสู่ระบบด้วยอีเมล" : "กรอกเบอร์โทรศัพท์มือถือ"}</h1>
+          <p>{emailMode ? "กรอกอีเมลและรหัสผ่านเพื่อดำเนินการต่อ" : "รอรับรหัส OTP เพื่อยืนยันเบอร์โทรศัพท์"}</p>
         </header>
 
-        <form className={styles.phoneForm} onSubmit={handleUnavailable}>
+        {!emailMode && <form className={styles.phoneForm} onSubmit={handleUnavailable}>
           <label htmlFor="phone">เบอร์โทรศัพท์</label>
           <input
             id="phone"
@@ -246,8 +274,22 @@ export default function Login({ onGoogleSuccess }) {
             disabled
           />
           <button type="submit" disabled>ส่งรหัส OTP</button>
-        </form>
+        </form>}
 
+        {emailMode ? (
+          <form className={styles.emailForm} onSubmit={handleEmailLogin}>
+            <label htmlFor="login-email">อีเมล</label>
+            <input id="login-email" type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} required maxLength={320} />
+            <label htmlFor="login-password">รหัสผ่าน</label>
+            <input id="login-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required maxLength={256} />
+            <button type="submit" disabled={emailLoading}>
+              {emailLoading ? "กำลังเข้าสู่ระบบ…" : "Continue with Email"}
+            </button>
+            <button type="button" className={styles.backButton} onClick={() => { setEmailMode(false); setMessage(""); }}>
+              กลับไปเลือกช่องทางอื่น
+            </button>
+          </form>
+        ) : <>
         <div className={styles.divider} aria-hidden="true">
           <span />
           <em>Or</em>
@@ -279,19 +321,20 @@ export default function Login({ onGoogleSuccess }) {
           <button
             type="button"
             className={styles.secondaryButton}
-            onClick={handleUnavailable}
+            onClick={() => { setEmailMode(true); setMessage(""); }}
           >
             <MailIcon />
             <span>Continue with Email</span>
           </button>
         </div>
+        </>}
 
         <p className={styles.message} role="status">{message}</p>
 
-        <p className={styles.signup}>
+        {!emailMode && <p className={styles.signup}>
           ยังไม่มีบัญชีใช่ไหม?{" "}
           <button type="button" onClick={handleUnavailable}>สมัครสมาชิก</button>
-        </p>
+        </p>}
       </section>
     </main>
   );

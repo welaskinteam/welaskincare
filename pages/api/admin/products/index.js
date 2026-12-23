@@ -50,7 +50,7 @@ export default async function handler(request, response) {
           FROM products p LEFT JOIN product_categories pc ON pc.id = p.category_id
           ORDER BY p.updated_at DESC, p.id DESC
         `),
-        query("SELECT id, name, slug FROM product_categories ORDER BY id"),
+        query("SELECT id, name FROM product_categories ORDER BY id"),
       ]);
       response.status(200).json({ success: true, items: products.rows, categories: categories.rows });
       return;

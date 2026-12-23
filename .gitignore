@@ -30,11 +30,26 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
+# local environment files; keep the safe template in Git
+.env
+.env.*
+!.env.example
+
+# local database dumps and backups (schema/migration SQL stays tracked)
+/localhost.sql
+*.sql.gz
+*.dump
+*.backup
+*.bak
+
+# local database files
+*.db
+*.sqlite
+*.sqlite3
 
 # vercel
 .vercel
+.turbo
 
 # typescript
 *.tsbuildinfo
