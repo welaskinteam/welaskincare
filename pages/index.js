@@ -261,7 +261,11 @@ export default function Home() {
         product_recommendations: productRecommendations,
       });
     } catch (error) {
-      setAnalysisError("ไม่สามารถรับผลวิเคราะห์ได้ กรุณาลองอีกครั้ง");
+      setAnalysisError(
+        error instanceof Error && error.message
+          ? error.message
+          : "ส่งรูปไม่สำเร็จ กรุณาลองเลือกรูปใหม่",
+      );
       setStep("scan-result");
     } finally {
       analyzing.current = false;

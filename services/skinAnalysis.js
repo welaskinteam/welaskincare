@@ -16,7 +16,12 @@ export async function analyzeSkin({
     signal: AbortSignal.timeout(60000),
   });
   if (response?.detail || response?.error || response?.success === false) {
-    throw new Error("ไม่สามารถรับผลวิเคราะห์ได้");
+    const serverMessage = response.detail || response.error?.message || response.error;
+    throw new Error(
+      typeof serverMessage === "string"
+        ? serverMessage
+        : "ไม่สามารถรับผลวิเคราะห์ได้ กรุณาลองส่งรูปใหม่",
+    );
   }
   return normalizeSkinResult(response);
 }

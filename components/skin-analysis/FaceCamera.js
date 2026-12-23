@@ -551,7 +551,9 @@ export default function FaceCamera({ onImageSelected }) {
       return Boolean(detection.faceLandmarks?.length);
     } catch (error) {
       console.warn("Uploaded Image Face Detection Error:", error);
-      throw new Error("ไม่สามารถตรวจใบหน้าในรูปภาพได้ กรุณาลองรูปอื่น");
+      // Face detection is a convenience check. A blocked CDN, unsupported
+      // browser codec, or model download failure must not prevent image upload.
+      return null;
     } finally {
       imageSource?.close?.();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -562,7 +564,6 @@ export default function FaceCamera({ onImageSelected }) {
     if (
       !videoRef.current ||
       !cameraReady ||
-      faceStatusRef.current !== "ready" ||
       isCapturing
     ) {
       return;
@@ -649,6 +650,52 @@ export default function FaceCamera({ onImageSelected }) {
 
   /* MARK: Gallery */
 
+  const normalizeImageForUpload = async (file) => {
+    let source = null;
+    let objectUrl = "";
+
+    try {
+      if (typeof createImageBitmap === "function") {
+        source = await createImageBitmap(file);
+      } else {
+        objectUrl = URL.createObjectURL(file);
+        source = await new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve(image);
+          image.onerror = reject;
+          image.src = objectUrl;
+        });
+      }
+
+      const scale = Math.min(1, 1600 / Math.max(source.width, source.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(source.width * scale));
+      canvas.height = Math.max(1, Math.round(source.height * scale));
+      const context = canvas.getContext("2d");
+      if (!context) return file;
+      context.drawImage(source, 0, 0, canvas.width, canvas.height);
+
+      const blob = await new Promise((resolve) =>
+        canvas.toBlob(resolve, "image/jpeg", 0.88),
+      );
+      if (!blob) return file;
+
+      const baseName = file.name.replace(/\.[^.]+$/, "") || "skin-photo";
+      return new File([blob], `${baseName}.jpg`, {
+        type: "image/jpeg",
+        lastModified: Date.now(),
+      });
+    } catch (error) {
+      // Keep the original if a browser cannot decode a gallery format. The
+      // analysis service can return a useful format error if it cannot read it.
+      console.warn("Image normalization skipped:", error);
+      return file;
+    } finally {
+      source?.close?.();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    }
+  };
+
   const handleGalleryImage = async (file) => {
     if (isValidatingImage) return;
 
@@ -656,15 +703,16 @@ export default function FaceCamera({ onImageSelected }) {
     setCameraError("");
 
     try {
-      const hasFace = await validateImageHasFace(file);
+      const uploadFile = await normalizeImageForUpload(file);
+      const hasFace = await validateImageHasFace(uploadFile);
 
-      if (!hasFace) {
+      if (hasFace === false) {
         setCameraError("ไม่พบใบหน้าคนในรูปภาพ กรุณาเลือกรูปใหม่");
         return;
       }
 
       stopCamera();
-      onImageSelected(file);
+      onImageSelected(uploadFile);
     } catch (error) {
       setCameraError(error instanceof Error ? error.message : "ไม่สามารถตรวจรูปภาพได้");
     } finally {
@@ -779,7 +827,6 @@ export default function FaceCamera({ onImageSelected }) {
             onClick={handleCapture}
             disabled={
               !cameraReady ||
-              faceStatus !== "ready" ||
               isCapturing ||
               isValidatingImage
             }

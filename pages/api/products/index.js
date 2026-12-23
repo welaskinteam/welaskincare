@@ -1,5 +1,4 @@
-const PRODUCT_LIST_API_URL =
-  process.env.PRODUCT_LIST_API_URL || "https://welaskin.com/api/products/";
+import { query } from "../../../lib/db";
 
 export default async function handler(request, response) {
   if (request.method !== "GET") {
@@ -9,19 +8,19 @@ export default async function handler(request, response) {
   }
 
   try {
-    const upstreamResponse = await fetch(PRODUCT_LIST_API_URL, {
-      method: "GET",
-      headers: { accept: "application/json" },
-    });
-    const contentType =
-      upstreamResponse.headers.get("content-type") || "application/json";
-    const responseBody = await upstreamResponse.text();
-
-    response.status(upstreamResponse.status);
-    response.setHeader("content-type", contentType);
-    response.send(responseBody);
+    const { rows } = await query(`
+      SELECT p.id, p.name, p.slug, p.brand, p.description,
+             p.recommendation_focus, p.price, p.image_url, p.product_url,
+             pc.name AS category
+      FROM products p
+      LEFT JOIN product_categories pc ON pc.id = p.category_id
+      WHERE p.is_active = TRUE
+      ORDER BY p.id ASC
+    `);
+    response.setHeader("Cache-Control", "no-store");
+    response.status(200).json({ success: true, count: rows.length, items: rows });
   } catch (error) {
-    console.error("Product list API proxy error:", error);
-    response.status(502).json({ message: "Unable to reach the product list API." });
+    console.error("Product database query failed:", error);
+    response.status(500).json({ success: false, message: "Unable to load products." });
   }
 }

@@ -204,6 +204,15 @@ body {
   overflow-x: hidden;
 }
 
+/* The admin console is a responsive desktop workspace, unlike the mobile storefront. */
+#__next:has(.admin-shell),
+#__next:has(.admin-login-page) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  overflow-x: clip;
+}
+
 .route-motion {
   min-height: 100dvh;
   animation: routeEnter var(--motion-duration-page) var(--motion-ease-emphasis) both;

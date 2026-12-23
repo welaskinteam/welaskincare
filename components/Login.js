@@ -38,6 +38,7 @@ function LineIcon() {
 
 export default function Login({ onGoogleSuccess }) {
   const tokenClient = useRef(null);
+  const googleLoginInProgress = useRef(false);
   const [phone, setPhone] = useState("");
   const [googleReady, setGoogleReady] = useState(false);
   const [lineLoading, setLineLoading] = useState(false);
@@ -83,7 +84,9 @@ export default function Login({ onGoogleSuccess }) {
       const liffClient = liffClientRef.current || (await initializeLiff());
 
       if (!liffClient || !LINE_LIFF_ID) {
-        setMessage("ยังไม่ได้ตั้งค่า LINE LIFF ID");
+        setMessage(window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"
+          ? "LINE LIFF ใช้งานบน localhost ไม่ได้ กรุณาทดสอบผ่าน URL ที่ตั้งไว้ใน LINE Developers"
+          : "ยังไม่ได้ตั้งค่า LINE LIFF ID");
         return;
       }
 
@@ -152,6 +155,8 @@ export default function Login({ onGoogleSuccess }) {
   }, []);
 
   const handleGoogleLogin = () => {
+    if (googleLoginInProgress.current) return;
+
     const liffClient = liffClientRef.current;
 
     if (liffClient?.isInClient()) {
@@ -175,10 +180,12 @@ export default function Login({ onGoogleSuccess }) {
     }
 
     setMessage("");
+    googleLoginInProgress.current = true;
     tokenClient.current = window.google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
       scope: "openid profile email",
       callback: async (response) => {
+        googleLoginInProgress.current = false;
         if (response.error) {
           setMessage("เข้าสู่ระบบด้วย Google ไม่สำเร็จ");
           return;
@@ -206,7 +213,12 @@ export default function Login({ onGoogleSuccess }) {
       },
     });
 
-    tokenClient.current.requestAccessToken({ prompt: "select_account" });
+    try {
+      tokenClient.current.requestAccessToken({ prompt: "select_account" });
+    } catch (error) {
+      googleLoginInProgress.current = false;
+      setMessage("ไม่สามารถเปิดหน้าต่างเข้าสู่ระบบ Google ได้ กรุณาลองอีกครั้ง");
+    }
   };
 
   const handleUnavailable = (event) => {

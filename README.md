@@ -1,40 +1,36 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/pages/api-reference/create-next-app).
+# Wela Skincare
 
-## Getting Started
+Next.js application for skincare products and AI skin analysis. Product catalog, product recommendations, customers, and analysis history are stored in PostgreSQL. The skin condition inference service remains an external ML API.
 
-First, run the development server:
+## Local setup
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Install dependencies with `npm install`.
+2. Configure `DATABASE_URL` in `.env.local` (see `.env.example`). This workspace uses a local PostgreSQL 16 Docker container on port `5434`, with persistent volume `welaskincare-pgdata-v1`.
+3. Apply the schema to a fresh database:
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+   ```sh
+   docker cp db/schema.sql welaskincare-postgres:/tmp/wela-schema.sql
+   docker exec welaskincare-postgres psql -U welaskincare -d welaskincare -v ON_ERROR_STOP=1 -f /tmp/wela-schema.sql
+   ```
 
-You can start editing the page by modifying `pages/index.js`. The page auto-updates as you edit the file.
+4. Add product categories and products to the `product_categories` and `products` tables. Product images should use paths under `/images/products/` and product links go in `product_url`.
+5. Configure `SKIN_CONDITION_API_URL`, `LINE_CHANNEL_ID`, and `NEXT_PUBLIC_LIFF_ID` as needed.
+6. Run `npm run dev`.
 
-[API routes](https://nextjs.org/docs/pages/building-your-application/routing/api-routes) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.js`.
+`products` is intentionally not seeded by the schema. Import the existing catalog into PostgreSQL before deployment; otherwise product pages and recommendations return no products. `db/schema.sql` is an initial PostgreSQL schema and is not a data migration from the previous PHP/MySQL database.
 
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/pages/building-your-application/routing/api-routes) instead of React pages.
+## Data routes
 
-This project uses [`next/font`](https://nextjs.org/docs/pages/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+- `GET /api/products`: active products from PostgreSQL.
+- `POST /api/products/recommend`: ranks active PostgreSQL products by matching the supplied skin type, concerns, and goal against product details.
+- `POST /api/skin-analysis/create`: verifies the signed-in LINE or Google identity and saves the customer and analysis JSON in PostgreSQL.
+- `POST /api/skin-analysis/customer`: returns the signed-in customer's saved analysis history from PostgreSQL.
+- `POST /api/skin-condition/predict`: forwards image inference to the configured ML service.
 
-## Learn More
+Google and LINE identity verification still use their provider endpoints. `DATABASE_URL` is server-only and must not use a `NEXT_PUBLIC_` prefix.
 
-To learn more about Next.js, take a look at the following resources:
+## Admin console
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn-pages-router) - an interactive Next.js tutorial.
+Open `/admin/login` to access the private admin console. There is no admin signup route. Set `ADMIN_USERNAME`, `ADMIN_PASSWORD`, and a unique random `ADMIN_SESSION_SECRET` in `.env.local` for local development and in the deployment environment for production. The login uses an HTTP-only, same-site signed session cookie with a 12-hour lifetime.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/pages/building-your-application/deploying) for more details.
+The admin console includes an overview of customers, products, and skin-analysis activity; product create, edit, hide, and delete actions; and searchable customer records with account details and analysis history. Product images can be uploaded from the device; optimized image bytes are stored in PostgreSQL so they persist across serverless deployments. All `/api/admin/*` data routes require a valid admin session.

@@ -5,6 +5,10 @@ export function initializeLiff() {
     return Promise.resolve(null);
   }
 
+  if (["localhost", "127.0.0.1"].includes(window.location.hostname)) {
+    return Promise.resolve(null);
+  }
+
   const liffId = process.env.NEXT_PUBLIC_LIFF_ID;
 
   if (!liffId) {

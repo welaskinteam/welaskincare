@@ -1,29 +1,9 @@
-const API_URL = (
-  process.env.NEXT_PUBLIC_SKIN_CONDITION_API_URL ||
-  process.env.NEXT_PUBLIC_SKIN_AI_API_URL ||
-  ""
-).replace(/\/$/, "");
-
-export async function apiFetch(
-  endpoint,
-  options = {}
-) {
-  const url = endpoint.startsWith("/api/")
-    ? endpoint
-    : API_URL
-      ? `${API_URL}/${endpoint.replace(/^\/+/, "")}`
-      : null;
-
-  if (!url) {
-    throw new Error("Skin Condition API URL is not configured.");
+export async function apiFetch(endpoint, options = {}) {
+  if (typeof endpoint !== "string" || !endpoint.startsWith("/api/")) {
+    throw new Error("API requests must use a same-origin /api route.");
   }
 
-  console.log("API Request:", url);
-
-  const response = await fetch(
-    url,
-    options
-  );
+  const response = await fetch(endpoint, options);
 
   const contentType =
     response.headers.get("content-type") || "";
@@ -53,7 +33,7 @@ export async function apiFetch(
         ? typeof detail === "string"
           ? detail
           : JSON.stringify(detail)
-        : `API Error: ${response.status}`
+      : `API Error: ${response.status}`
     );
   }
 

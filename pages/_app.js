@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/router";
 import "@/styles/globals.css";
+import "@/styles/admin.css";
 
 import { initializeLiff } from "../services/liff";
 import MotionShell from "../components/MotionShell";

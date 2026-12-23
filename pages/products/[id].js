@@ -2,7 +2,7 @@ import Head from "next/head";
 import Image from "next/image";
 import Link from "next/link";
 
-import products from "../../data/products";
+import { query } from "../../lib/db";
 import styles from "../../styles/ProductDetail.module.css";
 
 export default function ProductDetailPage({ product }) {
@@ -79,19 +79,20 @@ export default function ProductDetailPage({ product }) {
   );
 }
 
-export function getStaticPaths() {
-  return {
-    paths: products.map((product) => ({
-      params: { id: String(product.id) },
-    })),
-    fallback: false,
-  };
-}
-
-export function getStaticProps({ params }) {
-  const product = products.find((item) => String(item.id) === params.id);
-
-  return {
-    props: { product },
-  };
+export async function getServerSideProps({ params }) {
+  try {
+    const { rows } = await query(`
+      SELECT p.id, p.name, p.slug, p.brand, p.description, p.price,
+             p.image_url AS image, p.product_url AS url, pc.name AS category
+      FROM products p
+      LEFT JOIN product_categories pc ON pc.id = p.category_id
+      WHERE p.is_active = TRUE AND (p.id::text = $1 OR p.slug = $1)
+      LIMIT 1
+    `, [params.id]);
+    if (!rows[0]) return { notFound: true };
+    return { props: { product: { ...rows[0], price: Number(rows[0].price) || 0, category: rows[0].category || "Skincare" } } };
+  } catch (error) {
+    console.error("Product detail query failed:", error);
+    return { notFound: true };
+  }
 }
